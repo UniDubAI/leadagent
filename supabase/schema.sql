@@ -159,7 +159,7 @@ create trigger business_finances_updated_at
 -- so it exists from first login, before onboarding is completed.
 create table if not exists user_settings (
   user_id              uuid primary key references auth.users(id) on delete cascade,
-  preferred_language   text not null default 'uz'
+  preferred_language   text not null default 'en'
                          check (preferred_language in ('uz', 'ru', 'en', 'kk', 'tr', 'az')),
   outreach_tone        text not null default 'neutral'
                          check (outreach_tone in ('formal', 'neutral', 'friendly')),

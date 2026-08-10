@@ -6,7 +6,7 @@
 
 create table if not exists user_settings (
   user_id            uuid primary key references auth.users(id) on delete cascade,
-  preferred_language text not null default 'uz'
+  preferred_language text not null default 'en'
                        check (preferred_language in ('uz', 'ru', 'en', 'kk', 'tr', 'az')),
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
