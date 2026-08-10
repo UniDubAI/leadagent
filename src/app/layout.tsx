@@ -1,3 +1,4 @@
+import { GoogleTagManager } from '@next/third-parties/google'
 import type { Metadata } from 'next'
 import { Geist } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
@@ -18,6 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={locale} className={geist.className}>
+      <GoogleTagManager gtmId="GTM-WM5K89X" />
       <body className="min-h-screen">
         <NextIntlClientProvider>
           <SiteNav hasUser={Boolean(user)} />
