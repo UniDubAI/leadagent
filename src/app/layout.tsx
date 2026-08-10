@@ -19,7 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={locale} className={geist.className}>
-      <GoogleTagManager gtmId="GTM-WM5K89X" />
+      <GoogleTagManager gtmId="GTM-P7QBCQH9" />
       <body className="min-h-screen">
         <NextIntlClientProvider>
           <SiteNav hasUser={Boolean(user)} />
