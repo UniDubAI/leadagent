@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import { MEDIA_INDUSTRIES, isSearchableInOsm, mediaIndustryKey } from '@/lib/industries'
 import type { OsmSearchResult } from '@/types'
 
 // Label'lar leads/page.tsx dagi INDUSTRIES ro'yxati bilan bir xil bo'lishi
@@ -14,6 +15,7 @@ const SEARCH_INDUSTRIES = [
   { value: 'dokon', label: "Do'kon" },
   { value: 'fitnes', label: 'Fitnes' },
   { value: 'talim', label: "Ta'lim" },
+  ...MEDIA_INDUSTRIES.map(({ key, label }) => ({ value: key, label })),
   { value: 'boshqa', label: 'Boshqa' },
 ]
 
@@ -22,6 +24,7 @@ type EnrichStatus = 'idle' | 'loading' | 'done' | 'error'
 
 export default function QidiruvPage() {
   const t = useTranslations('Search')
+  const tIndustry = useTranslations('Industries')
   const [industry, setIndustry] = useState('restoran')
   const [city, setCity] = useState('Toshkent')
   const [limit, setLimit] = useState(20)
@@ -32,10 +35,13 @@ export default function QidiruvPage() {
   const [rowLeadId, setRowLeadId] = useState<Record<number, string>>({})
   const [addingAll, setAddingAll] = useState(false)
   const [searchedCity, setSearchedCity] = useState('')
+  const [searchedIndustry, setSearchedIndustry] = useState('')
+  const [countryCode, setCountryCode] = useState<string | null>(null)
   const [enrichStatus, setEnrichStatus] = useState<Record<number, EnrichStatus>>({})
   const [enrichError, setEnrichError] = useState<Record<number, string>>({})
 
-  const industryLabel = SEARCH_INDUSTRIES.find((opt) => opt.value === industry)?.label ?? 'Boshqa'
+  const industryLabel = SEARCH_INDUSTRIES.find((opt) => opt.value === searchedIndustry)?.label ?? 'Boshqa'
+  const searchable = isSearchableInOsm(industry)
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -58,6 +64,8 @@ export default function QidiruvPage() {
       }
       setResults(data.results)
       setSearchedCity(city)
+      setSearchedIndustry(industry)
+      setCountryCode(data.country_code ?? null)
       const initialStatus: Record<number, RowStatus> = {}
       const initialLeadId: Record<number, string> = {}
       data.results.forEach((r: OsmSearchResult, i: number) => {
@@ -80,7 +88,12 @@ export default function QidiruvPage() {
       return next
     })
 
-    const payload = indices.map((i) => ({ ...results[i], industry: industryLabel, city: searchedCity }))
+    const payload = indices.map((i) => ({
+      ...results[i],
+      industry: industryLabel,
+      city: searchedCity,
+      country_code: countryCode,
+    }))
     const res = await fetch('/api/search/add', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -165,9 +178,10 @@ export default function QidiruvPage() {
               onChange={(e) => setIndustry(e.target.value)}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
-              {SEARCH_INDUSTRIES.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
+              {SEARCH_INDUSTRIES.map((opt) => {
+                const key = mediaIndustryKey(opt.label)
+                return <option key={opt.value} value={opt.value}>{key ? tIndustry(key) : opt.label}</option>
+              })}
             </select>
           </div>
 
@@ -194,11 +208,18 @@ export default function QidiruvPage() {
           </div>
         </div>
 
+        {!searchable && (
+          <p className="text-sm text-ink-muted">
+            {t('notInOsm')}{' '}
+            <Link href="/leads/new" className="text-primary-500 hover:underline">{t('addManually')}</Link>
+          </p>
+        )}
+
         {error && <p className="text-sm text-red-600">{error}</p>}
 
         <button
           type="submit"
-          disabled={searching}
+          disabled={searching || !searchable}
           className="bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50"
         >
           {searching ? t('searching') : t('search')}

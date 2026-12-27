@@ -1,19 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { Lead, OutreachTone } from '@/types'
+import { LANGUAGE_INSTRUCTION, resolveLeadLanguage } from '@/lib/lead-language'
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-
-const LANG_MAP: Record<string, string> = {
-  "O'zbek": 'Uzbek',
-  Rus: 'Russian',
-  Ingliz: 'English',
-}
-
-const LANG_INSTRUCTION_MAP: Record<string, string> = {
-  Uzbek: "Javobni FAQAT o'zbek tilida yoz.",
-  Russian: 'Javobni FAQAT rus tilida yoz.',
-  English: 'Javobni FAQAT ingliz tilida yoz.',
-}
 
 // Foydalanuvchi sozlamalaridagi outreach_tone bo'yicha promptga qo'shiladigan
 // ohang ko'rsatmasi. 'neutral' — hozirgi (sozlamalar qo'shilishidan oldingi)
@@ -33,7 +22,7 @@ export function appendSignature(body: string, signature?: string | null): string
   return trimmed ? `${body}\n\n${trimmed}` : body
 }
 
-type FollowupLead = Pick<Lead, 'name' | 'company' | 'industry' | 'message_language'>
+type FollowupLead = Pick<Lead, 'name' | 'company' | 'industry' | 'message_language' | 'phone'>
 
 // Email imzosini "Ism, Kompaniya" ko'rinishida quradi. owner_name bo'sh bo'lsa
 // faqat biznes nomi, u ham bo'lmasa email prefiksi ishlatiladi.
@@ -59,8 +48,7 @@ export async function generateFollowupEmail(
   tone: OutreachTone = 'neutral',
   signature?: string | null,
 ): Promise<{ subject: string; body: string }> {
-  const language = LANG_MAP[lead.message_language ?? ''] ?? 'Uzbek'
-  const languageInstruction = LANG_INSTRUCTION_MAP[language]
+  const languageInstruction = LANGUAGE_INSTRUCTION[resolveLeadLanguage(lead)]
   const toneInstruction = TONE_INSTRUCTION[tone]
 
   const systemPrompt = `Siz B2B savdo mutaxassisisiz. Vazifangiz: bir necha kun oldin birinchi marta yozilgan, lekin javob kelmagan mijozga qisqa follow-up (eslatma) email yozish.

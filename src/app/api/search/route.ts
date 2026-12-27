@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase'
 import { getUser } from '@/lib/supabase/server'
+import { isSearchableInOsm } from '@/lib/industries'
 import type { OsmSearchResult } from '@/types'
 
 // Overpass'ning bepul umumiy serverlari ko'pincha band bo'lib 504/429
@@ -12,18 +13,29 @@ const OVERPASS_MIRRORS = [
 ]
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
 
-// OSM amenity/shop teglariga moslashtirilgan soha xaritasi.
-const INDUSTRY_TAGS: Record<string, string> = {
+// OSM amenity/shop teglariga moslashtirilgan soha xaritasi. Bir nechta filtr
+// bo'lsa, natijalar birlashtiriladi.
+const INDUSTRY_TAGS: Record<string, string | string[]> = {
   restoran: '["amenity"~"^(restaurant|cafe|fast_food|bar)$"]',
   gozallik: '["shop"~"^(hairdresser|beauty|massage)$"]',
   dokon: '["shop"]',
   fitnes: '["leisure"~"^(fitness_centre|sports_centre)$"]',
   talim: '["amenity"~"^(language_school|driving_school|music_school|college)$"]',
+  // OSM'da kino uchun alohida teg kam ishlatiladi, shuning uchun nom bo'yicha ham qidiriladi.
+  kino_studiya: [
+    '["amenity"="studio"]["studio"~"^(film|video|cinema)$"]',
+    '["amenity"="studio"]["name"~"film|video|kino|cinema|кино|фильм|видео",i]',
+  ],
+  kino_kompaniya: [
+    '["office"~"^(film|film_production|video_production)$"]',
+    '["office"]["office"!~"^(government|lawyer|ngo)$"]["name"~"film|kino|cinema|movie|production|кино|фильм|продакшн",i]',
+  ],
   boshqa: '["office"]',
 }
 
 type OverpassElement = { tags?: Record<string, string> }
 type BBox = { south: number; north: number; west: number; east: number }
+type GeocodedCity = { bbox: BBox; countryCode: string | null }
 
 // Shahar nomini area["name"=...] orqali Overpass ichida qidirish OSM'dagi
 // haqiqiy tegga (masalan Toshkent -> "Toshkent shahri") qat'iy mos kelishni
@@ -31,8 +43,8 @@ type BBox = { south: number; north: number; west: number; east: number }
 // esa butun bazani skanerlab timeout beradi. Shu sabab shahar birinchi
 // navbatda Nominatim orqali geokodlanadi, keyin Overpass'ga faqat bitta
 // tezkor bbox so'rovi yuboriladi.
-async function geocodeCity(city: string): Promise<BBox | null> {
-  const url = `${NOMINATIM_URL}?city=${encodeURIComponent(city)}&format=json&limit=1`
+async function geocodeCity(city: string): Promise<GeocodedCity | null> {
+  const url = `${NOMINATIM_URL}?city=${encodeURIComponent(city)}&format=json&limit=1&addressdetails=1`
   const res = await fetch(url, { headers: { 'User-Agent': 'LeadAgent-Search/1.0' } })
   if (!res.ok) {
     console.error('[search] nominatim error:', res.status, await res.text())
@@ -44,17 +56,19 @@ async function geocodeCity(city: string): Promise<BBox | null> {
   if (!bbox) return null
 
   const [south, north, west, east] = bbox.map(Number)
-  return { south, north, west, east }
+  return {
+    bbox: { south, north, west, east },
+    countryCode: data[0].address?.country_code ?? null,
+  }
 }
 
 function buildQuery(industry: string, bbox: BBox, limit: number) {
-  const tagFilter = INDUSTRY_TAGS[industry] ?? INDUSTRY_TAGS.boshqa
+  const tagFilters = [INDUSTRY_TAGS[industry] ?? INDUSTRY_TAGS.boshqa].flat()
   const bboxStr = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`
 
   return `[out:json][timeout:50];
 (
-  node${tagFilter}(${bboxStr});
-  way${tagFilter}(${bboxStr});
+${tagFilters.map((f) => `  node${f}(${bboxStr});\n  way${f}(${bboxStr});`).join('\n')}
 );
 out center ${limit};`
 }
@@ -157,20 +171,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Soha va shahar talab qilinadi" }, { status: 400 })
   }
 
+  if (!isSearchableInOsm(industry)) {
+    return NextResponse.json({ error: "Bu soha OSM'da yo'q — lidni qo'lda qo'shing" }, { status: 400 })
+  }
+
   const cappedLimit = Math.min(Math.max(Number(limit) || 20, 1), 50)
 
-  let bbox: BBox | null
+  let geocoded: GeocodedCity | null
   try {
-    bbox = await geocodeCity(city)
+    geocoded = await geocodeCity(city)
   } catch (err) {
     console.error('[search] geocode error:', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: "Shahar joylashuvini aniqlab bo'lmadi" }, { status: 502 })
   }
-  if (!bbox) {
+  if (!geocoded) {
     return NextResponse.json({ error: `"${city}" shahri topilmadi` }, { status: 404 })
   }
 
-  const query = buildQuery(industry, bbox, cappedLimit)
+  const query = buildQuery(industry, geocoded.bbox, cappedLimit)
 
   let elements: OverpassElement[]
   try {
@@ -225,5 +243,5 @@ export async function POST(req: NextRequest) {
     }
   })
 
-  return NextResponse.json({ results })
+  return NextResponse.json({ results, country_code: geocoded.countryCode })
 }

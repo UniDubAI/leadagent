@@ -188,7 +188,15 @@
     "statusSent": "Gönderildi",
     "statusDraft": "Taslak"
   },
+  "Industries": {
+    "kino_studiya": "Film stüdyosu",
+    "kino_kompaniya": "Film şirketi",
+    "bloger": "Blogger",
+    "montajchi": "Video editörü"
+  },
   "Search": {
+    "notInOsm": "Bu sektör OpenStreetMap'te yok.",
+    "addManually": "Lead'i elle ekleyin →",
     "title": "Lead ara",
     "industry": "Sektör",
     "city": "Şehir",

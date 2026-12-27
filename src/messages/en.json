@@ -188,7 +188,15 @@
     "statusSent": "Sent",
     "statusDraft": "Draft"
   },
+  "Industries": {
+    "kino_studiya": "Film studio",
+    "kino_kompaniya": "Film company",
+    "bloger": "Blogger",
+    "montajchi": "Video editor"
+  },
   "Search": {
+    "notInOsm": "This industry isn't in OpenStreetMap.",
+    "addManually": "Add the lead manually →",
     "title": "Find leads",
     "industry": "Industry",
     "city": "City",

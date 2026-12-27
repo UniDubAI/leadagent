@@ -6,12 +6,11 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { LeadWithMessages, LeadStatus, OutreachChannel, OutreachMessage } from '@/types'
 import { StatusBadge } from '@/components/StatusBadge'
-import { localeToBCP47 } from '@/i18n/config'
+import { locales, localeLabels, localeToBCP47 } from '@/i18n/config'
+import { mediaIndustryKey } from '@/lib/industries'
+import { resolveLeadLanguage, type LeadLanguage } from '@/lib/lead-language'
 
 const STATUSES: LeadStatus[] = ['new', 'contacted', 'replied', 'qualified', 'closed_won', 'closed_lost']
-// message_language DB'da erkin matn sifatida saqlanadi va outreach
-// generatsiya promptida aynan shu qiymat bilan solishtiriladi — tarjima qilinmaydi.
-const LANGUAGE_OPTIONS = ["O'zbek", 'Rus', 'Ingliz']
 
 function daysAgo(dateStr: string, t: ReturnType<typeof useTranslations>) {
   const diffMs = Date.now() - new Date(dateStr).getTime()
@@ -23,6 +22,7 @@ function daysAgo(dateStr: string, t: ReturnType<typeof useTranslations>) {
 export default function LeadDetailPage() {
   const { id } = useParams<{ id: string }>()
   const t = useTranslations('LeadDetail')
+  const tIndustry = useTranslations('Industries')
   const locale = useLocale()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -30,7 +30,7 @@ export default function LeadDetailPage() {
   const [loading, setLoading] = useState(true)
   const [channel, setChannel] = useState<OutreachChannel>('email')
   const [context, setContext] = useState(() => searchParams.get('kontekst') ?? '')
-  const [messageLanguage, setMessageLanguage] = useState<string>("O'zbek")
+  const [messageLanguage, setMessageLanguage] = useState<LeadLanguage>('uz')
   const [generating, setGenerating] = useState(false)
   const [sending, setSending] = useState(false)
   const [emailSent, setEmailSent] = useState(false)
@@ -53,7 +53,7 @@ export default function LeadDetailPage() {
       .then((data: LeadWithMessages) => {
         setLead(data)
         setLoading(false)
-        setMessageLanguage(data.message_language || "O'zbek")
+        setMessageLanguage(resolveLeadLanguage(data))
         setEditEmail(data.email ?? '')
         setEditPhone(data.phone ?? '')
       })
@@ -66,6 +66,17 @@ export default function LeadDetailPage() {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
+    })
+    fetchLead()
+  }
+
+  // Tanlangan til lidga saqlanadi — follow-up cron ham shu tilda yozadi.
+  const updateLanguage = async (language: LeadLanguage) => {
+    setMessageLanguage(language)
+    await fetch(`/api/leads/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message_language: language }),
     })
     fetchLead()
   }
@@ -185,6 +196,8 @@ export default function LeadDetailPage() {
   if (loading) return <div className="text-center py-16 text-ink-muted">{t('loading')}</div>
   if (!lead) return <div className="text-center py-16 text-ink-muted">{t('notFound')}</div>
 
+  const industryKey = mediaIndustryKey(lead.industry)
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       <div className="mb-6">
@@ -294,7 +307,7 @@ export default function LeadDetailPage() {
             )}
             {lead.industry && (
               <p className="text-sm text-ink-muted mb-1">
-                <span className="font-medium">{t('industry')}:</span> {lead.industry}
+                <span className="font-medium">{t('industry')}:</span> {industryKey ? tIndustry(industryKey) : lead.industry}
               </p>
             )}
             {lead.source && (
@@ -302,11 +315,9 @@ export default function LeadDetailPage() {
                 <span className="font-medium">{t('source')}:</span> {lead.source}
               </p>
             )}
-            {lead.message_language && (
-              <p className="text-sm text-ink-muted mb-1">
-                <span className="font-medium">{t('messageLanguage')}:</span> {lead.message_language}
-              </p>
-            )}
+            <p className="text-sm text-ink-muted mb-1">
+              <span className="font-medium">{t('messageLanguage')}:</span> {localeLabels[messageLanguage]}
+            </p>
             {lead.notes && (
               <p className="text-sm text-ink-muted mt-3 border-t pt-3">{lead.notes}</p>
             )}
@@ -363,11 +374,12 @@ export default function LeadDetailPage() {
 
               <select
                 value={messageLanguage}
-                onChange={(e) => setMessageLanguage(e.target.value)}
+                onChange={(e) => updateLanguage(e.target.value as LeadLanguage)}
+                aria-label={t('messageLanguage')}
                 className="ml-auto border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white text-ink focus:outline-none focus:ring-2 focus:ring-primary-500"
               >
-                {LANGUAGE_OPTIONS.map((lang) => (
-                  <option key={lang} value={lang}>{lang}</option>
+                {locales.map((code) => (
+                  <option key={code} value={code}>{localeLabels[code]}</option>
                 ))}
               </select>
             </div>

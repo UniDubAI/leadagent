@@ -3,7 +3,10 @@ import Anthropic, { APIError } from '@anthropic-ai/sdk'
 import { createServerClient } from '@/lib/supabase'
 import { getUser } from '@/lib/supabase/server'
 import { buildSignerName, TONE_INSTRUCTION, appendSignature } from '@/lib/outreach-email'
-import type { OutreachTone } from '@/types'
+import { LANGUAGE_INSTRUCTION, normalizeLeadLanguage, resolveLeadLanguage } from '@/lib/lead-language'
+import { mediaIndustryKey } from '@/lib/industries'
+import { buildFirstQuestionPrompt } from '@/lib/first-question'
+import type { OutreachChannel, OutreachTone } from '@/types'
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -50,23 +53,11 @@ export async function POST(req: NextRequest) {
     const signature = settings?.signature ?? null
     const toneInstruction = TONE_INSTRUCTION[tone]
 
-    const langMap: Record<string, string> = {
-      "O'zbek": 'Uzbek',
-      'Rus': 'Russian',
-      'Ingliz': 'English',
-    }
-    // Lid tilida til belgilanmagan bo'lsa, O'zbek tiliga default qilamiz —
-    // avvalgi 'English' default OSM qidiruvdan kelgan lidlarga inglizcha xabar yozib yuborardi.
-    const language = langMap[languageOverride] ?? langMap[lead.message_language] ?? 'Uzbek'
+    const language = normalizeLeadLanguage(languageOverride) ?? resolveLeadLanguage(lead)
 
-    // Uzbek-tilidagi majburiy ko'rsatma — model boshqa tilga "sirg'alib ketmasligi" uchun
+    // Majburiy til ko'rsatmasi — model boshqa tilga "sirg'alib ketmasligi" uchun
     // sistem promptning boshida ham, oxirida ham qat'iy takrorlanadi.
-    const langInstructionMap: Record<string, string> = {
-      Uzbek: "Javobni FAQAT o'zbek tilida yoz.",
-      Russian: 'Javobni FAQAT rus tilida yoz.',
-      English: 'Javobni FAQAT ingliz tilida yoz.',
-    }
-    const languageInstruction = langInstructionMap[language]
+    const languageInstruction = LANGUAGE_INSTRUCTION[language]
 
     // Modelning "[Ismingiz]", "[Your Name]", "[Ваше имя]" kabi to'ldirilmagan
     // placeholder qoldirishining oldini olish uchun har bir kanal promptida takrorlanadi.
@@ -132,10 +123,16 @@ ${noPlaceholderRule}
 - ${languageInstruction}`,
     }
 
-    const systemPrompt = systemPromptMap[channel]
-    if (!systemPrompt) {
+    if (!systemPromptMap[channel]) {
       return NextResponse.json({ error: "Noto'g'ri channel" }, { status: 400 })
     }
+
+    // Media sohalarda hali bog'lanilmagan lidga sotuv matni emas, savol yoziladi.
+    const isFirstQuestion =
+      mediaIndustryKey(lead.industry) !== null && lead.status === 'new' && !lead.last_contact_at
+    const systemPrompt = isFirstQuestion
+      ? buildFirstQuestionPrompt(channel as OutreachChannel, language, toneInstruction, signerName)
+      : systemPromptMap[channel]
 
     const userPrompt = `Quyidagi lid uchun ${CHANNEL_LABELS[channel]} yozing:
 

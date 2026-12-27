@@ -3,16 +3,19 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
+import { locales, localeLabels } from '@/i18n/config'
+import { MEDIA_INDUSTRIES, mediaIndustryKey } from '@/lib/industries'
+import { resolveLeadLanguage } from '@/lib/lead-language'
 
 // Bu qiymatlar DB'da erkin matn sifatida saqlanadi va boshqa joylarda
-// (masalan xabar tili -> outreach generatsiya prompti) aynan shu ko'rinishda
-// solishtiriladi -- shuning uchun tarjima qilinmaydi.
-const INDUSTRY_OPTIONS = ['Restoran', "Go'zallik saloni", "Do'kon", 'Fitnes', "Ta'lim", 'Boshqa']
-const LANGUAGE_OPTIONS = ["O'zbek", 'Rus', 'Ingliz']
+// (masalan Lidlar sahifasidagi filtr) aynan shu ko'rinishda solishtiriladi --
+// shuning uchun tarjima qilinmaydi (media sohalarning faqat ko'rinishi tarjima qilinadi).
+const INDUSTRY_OPTIONS = ['Restoran', "Go'zallik saloni", "Do'kon", 'Fitnes', "Ta'lim", ...MEDIA_INDUSTRIES.map((i) => i.label), 'Boshqa']
 const SOURCE_OPTIONS = ['Instagram', 'LinkedIn', 'Google Maps', 'Telegram', 'Boshqa']
 
 export default function NewLeadPage() {
   const t = useTranslations('LeadNew')
+  const tIndustry = useTranslations('Industries')
   const router = useRouter()
   const [form, setForm] = useState({
     name: '',
@@ -28,6 +31,9 @@ export default function NewLeadPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // Qo'lda tanlanmaguncha til telefon raqamining davlat kodidan aniqlanadi.
+  const language = resolveLeadLanguage(form)
+
   const set = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }))
 
@@ -39,7 +45,7 @@ export default function NewLeadPage() {
     const res = await fetch('/api/leads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, message_language: language }),
     })
 
     if (!res.ok) {
@@ -92,9 +98,10 @@ export default function NewLeadPage() {
             onChange={set('industry')}
           >
             <option value="">{t('select')}</option>
-            {INDUSTRY_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>{opt}</option>
-            ))}
+            {INDUSTRY_OPTIONS.map((opt) => {
+              const key = mediaIndustryKey(opt)
+              return <option key={opt} value={opt}>{key ? tIndustry(key) : opt}</option>
+            })}
           </select>
         </div>
 
@@ -153,12 +160,11 @@ export default function NewLeadPage() {
           <label className="block text-sm font-medium text-ink mb-1">{t('messageLanguage')}</label>
           <select
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
-            value={form.message_language}
+            value={language}
             onChange={set('message_language')}
           >
-            <option value="">{t('select')}</option>
-            {LANGUAGE_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>{opt}</option>
+            {locales.map((code) => (
+              <option key={code} value={code}>{localeLabels[code]}</option>
             ))}
           </select>
         </div>

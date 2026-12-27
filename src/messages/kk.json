@@ -188,7 +188,15 @@
     "statusSent": "Жіберілді",
     "statusDraft": "Жоба"
   },
+  "Industries": {
+    "kino_studiya": "Киностудия",
+    "kino_kompaniya": "Кинокомпания",
+    "bloger": "Блогер",
+    "montajchi": "Монтажшы"
+  },
   "Search": {
+    "notInOsm": "Бұл сала OpenStreetMap-та жоқ.",
+    "addManually": "Лидті қолмен қосыңыз →",
     "title": "Лид іздеу",
     "industry": "Сала",
     "city": "Қала",

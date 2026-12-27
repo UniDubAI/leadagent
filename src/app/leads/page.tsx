@@ -5,18 +5,21 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { Lead, LeadStatus } from '@/types'
 import { StatusBadge } from '@/components/StatusBadge'
-import { localeToBCP47 } from '@/i18n/config'
+import { localeLabels, localeToBCP47 } from '@/i18n/config'
+import { MEDIA_INDUSTRIES, mediaIndustryKey } from '@/lib/industries'
+import { resolveLeadLanguage } from '@/lib/lead-language'
 
 const STATUS_VALUES: LeadStatus[] = ['new', 'contacted', 'replied', 'qualified', 'closed_won', 'closed_lost']
 
 // Lead.industry DB'da erkin matn (masalan "Restoran") sifatida saqlanadi —
 // filtr qiymatlari shu saqlangan matn bilan aynan mos kelishi kerak,
-// shuning uchun bu ro'yxat tarjima qilinmaydi.
-const INDUSTRIES = ['Restoran', "Go'zallik saloni", "Do'kon", 'Fitnes', "Ta'lim", 'Boshqa']
+// shuning uchun bu ro'yxat tarjima qilinmaydi (media sohalarning faqat ko'rinishi tarjima qilinadi).
+const INDUSTRIES = ['Restoran', "Go'zallik saloni", "Do'kon", 'Fitnes', "Ta'lim", ...MEDIA_INDUSTRIES.map((i) => i.label), 'Boshqa']
 
 export default function LeadsPage() {
   const t = useTranslations('Leads')
   const tStatus = useTranslations('StatusBadge')
+  const tIndustry = useTranslations('Industries')
   const locale = useLocale()
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
@@ -29,6 +32,11 @@ export default function LeadsPage() {
       .then((r) => r.json())
       .then((data) => { setLeads(data); setLoading(false) })
   }, [])
+
+  const industryText = (industry: string) => {
+    const key = mediaIndustryKey(industry)
+    return key ? tIndustry(key) : industry
+  }
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase()
@@ -80,7 +88,7 @@ export default function LeadsPage() {
         >
           <option value="">{t('allIndustries')}</option>
           {INDUSTRIES.map((ind) => (
-            <option key={ind} value={ind}>{ind}</option>
+            <option key={ind} value={ind}>{industryText(ind)}</option>
           ))}
         </select>
 
@@ -135,11 +143,11 @@ export default function LeadsPage() {
                 >
                   <td className="px-4 py-3 font-medium text-ink">{lead.name}</td>
                   <td className="px-4 py-3 text-ink-muted">{lead.company ?? '—'}</td>
-                  <td className="px-4 py-3 text-ink-muted">{lead.industry ?? '—'}</td>
+                  <td className="px-4 py-3 text-ink-muted">{lead.industry ? industryText(lead.industry) : '—'}</td>
                   <td className="px-4 py-3 text-ink-muted">{lead.phone ?? '—'}</td>
                   <td className="px-4 py-3 text-ink-muted">{lead.email ?? '—'}</td>
                   <td className="px-4 py-3 text-ink-muted">{lead.source ?? '—'}</td>
-                  <td className="px-4 py-3 text-ink-muted">{lead.message_language ?? '—'}</td>
+                  <td className="px-4 py-3 text-ink-muted">{localeLabels[resolveLeadLanguage(lead)]}</td>
                   <td className="px-4 py-3">
                     <StatusBadge status={lead.status as LeadStatus} />
                   </td>

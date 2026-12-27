@@ -188,7 +188,15 @@
     "statusSent": "Отправлено",
     "statusDraft": "Черновик"
   },
+  "Industries": {
+    "kino_studiya": "Киностудия",
+    "kino_kompaniya": "Кинокомпания",
+    "bloger": "Блогер",
+    "montajchi": "Монтажёр"
+  },
   "Search": {
+    "notInOsm": "Этой сферы нет в OpenStreetMap.",
+    "addManually": "Добавьте лид вручную →",
     "title": "Поиск лидов",
     "industry": "Сфера",
     "city": "Город",

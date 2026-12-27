@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase'
 import { getUser } from '@/lib/supabase/server'
 import { sendTelegramMessage } from '@/lib/telegram'
+import { resolveLeadLanguage } from '@/lib/lead-language'
 
 export async function GET(req: NextRequest) {
   const user = await getUser()
@@ -39,7 +40,18 @@ export async function POST(req: NextRequest) {
   const db = createServerClient()
   const { data, error } = await db
     .from('leads')
-    .insert({ user_id: user.id, name, company, email, linkedin_url, phone, industry, message_language, source, notes })
+    .insert({
+      user_id: user.id,
+      name,
+      company,
+      email,
+      linkedin_url,
+      phone,
+      industry,
+      message_language: resolveLeadLanguage({ message_language, phone }),
+      source,
+      notes,
+    })
     .select()
     .single()
 

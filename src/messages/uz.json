@@ -188,7 +188,15 @@
     "statusSent": "Yuborildi",
     "statusDraft": "Draft"
   },
+  "Industries": {
+    "kino_studiya": "Kino studiya",
+    "kino_kompaniya": "Kino kompaniya",
+    "bloger": "Bloger",
+    "montajchi": "Montajchi"
+  },
   "Search": {
+    "notInOsm": "Bu soha OpenStreetMap'da yo'q.",
+    "addManually": "Lidni qo'lda qo'shing →",
     "title": "Lid qidirish",
     "industry": "Soha",
     "city": "Shahar",

@@ -76,7 +76,17 @@ export interface SmmPostRecord {
   created_at: string
 }
 
-export type SearchIndustry = 'restoran' | 'gozallik' | 'dokon' | 'fitnes' | 'talim' | 'boshqa'
+export type SearchIndustry =
+  | 'restoran'
+  | 'gozallik'
+  | 'dokon'
+  | 'fitnes'
+  | 'talim'
+  | 'kino_studiya'
+  | 'kino_kompaniya'
+  | 'bloger'
+  | 'montajchi'
+  | 'boshqa'
 
 export interface OsmSearchResult {
   name: string

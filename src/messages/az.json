@@ -188,7 +188,15 @@
     "statusSent": "Göndərildi",
     "statusDraft": "Qaralama"
   },
+  "Industries": {
+    "kino_studiya": "Kinostudiya",
+    "kino_kompaniya": "Kino şirkəti",
+    "bloger": "Bloqer",
+    "montajchi": "Montajçı"
+  },
   "Search": {
+    "notInOsm": "Bu sahə OpenStreetMap-də yoxdur.",
+    "addManually": "Lidi əl ilə əlavə edin →",
     "title": "Lid axtarışı",
     "industry": "Sahə",
     "city": "Şəhər",

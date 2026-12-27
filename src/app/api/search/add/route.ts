@@ -3,6 +3,7 @@ import { createServerClient } from '@/lib/supabase'
 import { getUser } from '@/lib/supabase/server'
 import { sendTelegramMessage } from '@/lib/telegram'
 import { enrichAndUpdateLead } from '@/lib/enrich'
+import { resolveLeadLanguage, type LeadLanguage } from '@/lib/lead-language'
 
 // web_search'li boyitish bir necha o'nlab soniya olishi mumkin — after()
 // fon vazifasi ham shu route'ning maxDuration byudjeti ichida ishlaydi.
@@ -19,6 +20,7 @@ interface IncomingLead {
   telegram?: string | null
   industry?: string | null
   city?: string | null
+  country_code?: string | null
 }
 
 function escapeHtml(text: string) {
@@ -109,6 +111,7 @@ export async function POST(req: NextRequest) {
     phone: string | null
     email: string | null
     industry: string | null
+    message_language: LeadLanguage
     notes: string | null
     source: string
     status: string
@@ -143,6 +146,7 @@ export async function POST(req: NextRequest) {
       phone: lead.phone ?? null,
       email,
       industry: lead.industry ?? null,
+      message_language: resolveLeadLanguage({ country_code: lead.country_code, phone: lead.phone }),
       notes: [
         lead.address ? `Manzil: ${lead.address}` : null,
         lead.website ? `Sayt: ${lead.website}` : null,
